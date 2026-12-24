@@ -1,0 +1,13 @@
+{
+  "name": "gt-auth",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "vercel dev"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@vercel/node": "^23.0.1",
+    "typescript": "^5.0.0"
+  }
+}
