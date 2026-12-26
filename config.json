@@ -29,7 +29,8 @@
     "libMetaXRAudioUnity.so",
     "libhaptics_sdk.so",
     "libmrutilitykitshared.so",
-    "libunityopus.so"
+    "libunityopus.so",
+    "libOVRMetricsTool.so", "libloaderimpl.so", "libUnityOpenXR.so", "libUnityOpenXRHands.so"
   ],
   "okLibPrefixes": ["libunity.", "libil2cpp.", "lib_burst_generated."],
   "minLibSize": 4096,
