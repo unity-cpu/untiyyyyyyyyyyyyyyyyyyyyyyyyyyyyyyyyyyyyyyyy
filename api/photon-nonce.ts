@@ -2,15 +2,14 @@ import { createHmac, randomBytes } from "crypto";
 import { requireToken } from "../lib/token";
 
 export default async function handler(req, res) {
-  if (req.method !== "POST") return res.status(405).json({ ok: false, reason: "method" });
+  const missing = ["PLAYFAB_TITLE_ID", "PLAYFAB_SECRET_KEY", "PHOTON_NONCE_SECRET"].filter((n) => !process.env[n]);
+  if (req.method !== "POST") return res.status(405).json({ ok: false, reason: "method", missing });
   if (!requireToken(req)) return res.status(401).json({ ok: false, reason: "unauthorized" });
 
   const title = process.env.PLAYFAB_TITLE_ID;
   const playFabSecret = process.env.PLAYFAB_SECRET_KEY;
   const nonceSecret = process.env.PHOTON_NONCE_SECRET;
-  if (!title || !playFabSecret || !nonceSecret) {
-    return res.status(500).json({ ok: false, reason: "misconfigured" });
-  }
+  if (missing.length) return res.status(500).json({ ok: false, reason: "misconfigured" });
 
   const ticket = String(req.body?.sessionTicket || "");
   if (!ticket || ticket.length > 2048) return res.status(400).json({ ok: false, reason: "bad body" });
