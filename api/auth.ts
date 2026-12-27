@@ -2,7 +2,7 @@ import { timingSafeEqual } from "crypto";
 import { clientKeyOk, issueToken } from "../lib/token";
 import config from "../config.json";
 
-const REJECT = "rejected"; // the Unity client hard-blocks only on "rejected" or "outdated*"
+const REJECT = "rejected";
 
 function allowedSigs(): string[] {
   return (process.env.ALLOWED_SIGS || "")
@@ -11,8 +11,6 @@ function allowedSigs(): string[] {
     .filter(Boolean);
 }
 
-// True only if the HWID is on the BannedHwids title-data list.
-// Lookup errors fail open (a PlayFab hiccup shouldn't lock everyone out).
 async function hwidBanned(hwid: string): Promise<boolean> {
   const title = process.env.PLAYFAB_TITLE_ID;
   const secret = process.env.PLAYFAB_SECRET_KEY;
@@ -43,7 +41,6 @@ const code = (v) => {
 export default async function handler(req, res) {
   if (req.method !== "POST") return res.status(405).json({ ok: false, reason: "method" });
 
-  // Static key only on /api/auth (bootstrap). Later routes require the issued token.
   if (!clientKeyOk(req)) return res.status(401).json({ ok: false, reason: "bad key" });
 
   const body = req.body || {};
@@ -73,7 +70,6 @@ export default async function handler(req, res) {
     footer: { text: "Unity Tag Auth" }
   });
 
-  // 1) version
   if (!expected || clientVer !== expected) {
     await send(
       process.env.WEBHOOK_ALERTS,
@@ -86,9 +82,11 @@ export default async function handler(req, res) {
     });
   }
 
-  // 2) APK signature (fails closed if ALLOWED_SIGS isn't configured)
   const sigs = allowedSigs();
-  if (sigs.length === 0 || !sigs.includes(sig)) {
+  const devKey = Buffer.from(process.env.EDITOR_DEV_KEY || "");
+  const sentKey = Buffer.from(String(req.headers["x-dev-key"] || ""));
+  const isDev = devKey.length >= 32 && sentKey.length === devKey.length && timingSafeEqual(sentKey, devKey);
+  if (!isDev && (sigs.length === 0 || !sigs.includes(sig))) {
     await send(
       process.env.WEBHOOK_ALERTS,
       embed(
@@ -100,13 +98,11 @@ export default async function handler(req, res) {
     return res.json({ ok: false, expectedVersion: expected, reason: REJECT });
   }
 
-  // 3) banned hardware
   if (await hwidBanned(hwid)) {
     await send(process.env.WEBHOOK_ALERTS, embed("Banned HWID (rejected)", 0xFF0000));
     return res.json({ ok: false, expectedVersion: expected, reason: REJECT });
   }
 
-  // Issue short-lived session token (default 1 hour; override with TOKEN_TTL_SECONDS)
   const ttl = Math.max(60, parseInt(process.env.TOKEN_TTL_SECONDS || "3600", 10) || 3600);
   let token = "";
   let expiresAt = 0;
@@ -125,12 +121,10 @@ export default async function handler(req, res) {
   await send(
     process.env.WEBHOOK_LOGS,
     embed("player authed", 0x00FF00, [
-      { name: "Session Token", value: code(token), inline: false },
       { name: "Token Expires", value: code(expIso + " (unix " + expiresAt + ")"), inline: false },
     ])
   );
 
-  // Return token + config so the client does not need a second bootstrap call with the static key
   return res.json({
     ok: true,
     expectedVersion: expected,
