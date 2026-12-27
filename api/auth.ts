@@ -92,7 +92,19 @@ export default async function handler(req, res) {
       embed(
         "Signature Mismatch (rejected)",
         0xFF0000,
-        sigs.length === 0 ? [{ name: "Config", value: code("ALLOWED_SIGS is not set"), inline: false }] : []
+        [
+          {
+            name: "Editor Key",
+            value: code(
+              devKey.length === 0 ? "EDITOR_DEV_KEY missing on Vercel" :
+              devKey.length < 32 ? "EDITOR_DEV_KEY is under 32 characters" :
+              sentKey.length === 0 ? "Unity did not send a key" :
+              "keys do not match"
+            ),
+            inline: false,
+          },
+          ...(sigs.length === 0 ? [{ name: "Config", value: code("ALLOWED_SIGS is not set"), inline: false }] : []),
+        ]
       )
     );
     return res.json({ ok: false, expectedVersion: expected, reason: REJECT });
